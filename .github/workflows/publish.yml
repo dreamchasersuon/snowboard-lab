@@ -2,7 +2,7 @@ name: Telegraph publisher
 on:
   push:
     branches: [main]
-    paths: ['articles/**', '.github/workflows/publish.yml']
+    paths: ['articles/**']
   workflow_dispatch:
     inputs:
       article:
@@ -48,10 +48,6 @@ jobs:
           TELEGRAPH_TOKEN: ${{ secrets.TELEGRAPH_TOKEN }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            if git diff --name-only "$(python3 -c 'import json,os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["before"])')" "$GITHUB_SHA" | grep -qx ".github/workflows/publish.yml"; then
-              python3 scripts/publish.py articles/001.json --publish --notify
-              exit 0
-            fi
             before=$(python3 -c 'import json,os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["before"])')
             git diff --name-only --diff-filter=AM "$before" "$GITHUB_SHA" -- articles/ | while IFS= read -r article; do
               case "$article" in
