@@ -1,4 +1,4 @@
-import os, json, pathlib, urllib.request, urllib.parse, argparse
+import os, json, pathlib, urllib.request, urllib.parse, argparse, re
 def api(method, **params):
     req=urllib.request.Request("https://api.telegra.ph/"+method, data=urllib.parse.urlencode(params).encode())
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -20,6 +20,8 @@ def render(a):
             if paragraph: content.append(node("p",paragraph))
         if s.get("items"): content.append(node("ul",*[node("li",item) for item in s["items"]]))
         for image in s.get("images",[]): content.append(node("figure",node("img",src=image["url"]),node("figcaption",image.get("caption",""))))
+        for ref in s.get("references",[]):
+            content.append(node("p",node("a",ref["label"],href=ref["url"])))
         for label,seconds in s.get("links",[]): content.append(node("p",node("a",label,href=a["source"]+"?t="+str(seconds))))
     return content
 def telegram(method, **params):
@@ -54,7 +56,15 @@ def main():
     p.add_argument("--notify",action="store_true")
     args=p.parse_args()
     a=json.loads(args.article.read_text())
-    content=json.dumps(render(a),ensure_ascii=False)
+    nodes=render(a)
+    def visible(n):
+        if isinstance(n,str): return n
+        return "\n".join(visible(child) for child in n.get("children",[]))
+    plain=a["title"]+"\n"+"\n".join(visible(n) for n in nodes)
+    words=len(re.findall(r"[^\W\d_]+(?:[-’\u0027][^\W\d_]+)*",plain,re.UNICODE))
+    letters=sum(ch.isalpha() for ch in plain)
+    print(f"Article metrics: {words} words; {letters} letters; {len(plain)} characters")
+    content=json.dumps(nodes,ensure_ascii=False)
     if len(content.encode())>64000: raise ValueError("Content too large")
     if not args.publish:
         print("Validated:",a["title"],len(content.encode()),"bytes")
