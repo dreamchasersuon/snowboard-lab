@@ -13,6 +13,10 @@ on:
         description: Publish publicly (otherwise validate only)
         type: boolean
         default: false
+      notify:
+        description: Send article to Telegram (only with publish enabled)
+        type: boolean
+        default: false
       page_path:
         description: Existing Telegraph path for edits (optional)
         required: false
@@ -38,16 +42,27 @@ jobs:
           ARTICLE: ${{ inputs.article || 'articles/001.json' }}
           PUBLISH: ${{ inputs.publish }}
           PAGE_PATH: ${{ inputs.page_path }}
+          NOTIFY: ${{ inputs.notify }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAPH_TOKEN: ${{ secrets.TELEGRAPH_TOKEN }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             before=$(python3 -c 'import json,os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["before"])')
             git diff --name-only --diff-filter=AM "$before" "$GITHUB_SHA" -- articles/ | while IFS= read -r article; do
-              case "$article" in *.json) python3 scripts/publish.py "$article" --publish ;; esac
+              case "$article" in
+                *.json)
+                  args=(--publish)
+                  # Notify only for new articles, not ordinary edits.
+                  if ! git cat-file -e "$before:$article" 2>/dev/null; then args+=(--notify); fi
+                  python3 scripts/publish.py "$article" "${args[@]}"
+                  ;;
+              esac
             done
             exit 0
           fi
           args=()
           if [ "$PUBLISH" = "true" ]; then args+=(--publish); fi
+          if [ "$NOTIFY" = "true" ] && [ "$PUBLISH" = "true" ]; then args+=(--notify); fi
           if [ -n "$PAGE_PATH" ]; then args+=(--path "$PAGE_PATH"); fi
           python3 scripts/publish.py "$ARTICLE" "${args[@]}"
