@@ -1,0 +1,27 @@
+{
+  "count_method": "Unicode letter sequences with internal hyphens/apostrophes; excludes URL and markup; article includes title, headings, captions and timecode labels",
+  "transcript": {
+    "words": 3548,
+    "letters": 14353,
+    "characters": 18750
+  },
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "d0059021a5462aff25a95f4d68d6373c863e7e75",
+      "words": 585,
+      "letters": 3572,
+      "characters": 4390
+    },
+    {
+      "version": "1.1.0",
+      "commit": "40f988220cde21a099c8b4aa400096327965bf76",
+      "words": 904,
+      "letters": 5603,
+      "characters": 6816
+    }
+  ],
+  "original_chat_analysis": {
+    "status": "exact text unavailable"
+  }
+}
