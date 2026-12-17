@@ -16,7 +16,9 @@ def render(a):
     if a.get("cover"): content.append(node("figure",node("img",src=a["cover"])))
     for s in a["sections"]:
         content.append(node("h3",s["heading"]))
-        if s.get("text"): content.append(node("p",s["text"]))
+        for paragraph in s.get("text","").split("\n\n"):
+            if paragraph: content.append(node("p",paragraph))
+        if s.get("items"): content.append(node("ul",*[node("li",item) for item in s["items"]]))
         for image in s.get("images",[]): content.append(node("figure",node("img",src=image["url"]),node("figcaption",image.get("caption",""))))
         for label,seconds in s.get("links",[]): content.append(node("p",node("a",label,href=a["source"]+"?t="+str(seconds))))
     return content
@@ -33,8 +35,9 @@ def main():
         print("Validated:",a["title"],len(content.encode()),"bytes")
         return
     params=dict(access_token=os.environ["TELEGRAPH_TOKEN"],title=a["title"],author_name="Snowboard Lab",content=content,return_content="false")
-    if args.path: params["path"]=args.path
-    result=api("editPage" if args.path else "createPage",**params)
+    page_path=args.path or a.get("page_path")
+    if page_path: params["path"]=page_path
+    result=api("editPage" if page_path else "createPage",**params)
     print(result["url"])
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write("[Published article]("+result["url"]+")\n")
