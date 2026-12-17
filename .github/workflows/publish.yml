@@ -1,0 +1,33 @@
+name: Telegraph publisher
+on:
+  workflow_dispatch:
+    inputs:
+      article:
+        description: Article JSON path
+        default: articles/001.json
+        required: true
+      publish:
+        description: Publish publicly (otherwise validate only)
+        type: boolean
+        default: false
+      page_path:
+        description: Existing Telegraph path for edits (optional)
+        required: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate or publish
+        env:
+          ARTICLE: ${{ inputs.article }}
+          PUBLISH: ${{ inputs.publish }}
+          PAGE_PATH: ${{ inputs.page_path }}
+          TELEGRAPH_TOKEN: ${{ secrets.TELEGRAPH_TOKEN }}
+        run: |
+          args=()
+          if [ "$PUBLISH" = "true" ]; then args+=(--publish); fi
+          if [ -n "$PAGE_PATH" ]; then args+=(--path "$PAGE_PATH"); fi
+          python3 scripts/publish.py "$ARTICLE" "${args[@]}"
