@@ -22,11 +22,36 @@ def render(a):
         for image in s.get("images",[]): content.append(node("figure",node("img",src=image["url"]),node("figcaption",image.get("caption",""))))
         for label,seconds in s.get("links",[]): content.append(node("p",node("a",label,href=a["source"]+"?t="+str(seconds))))
     return content
+def telegram(method, **params):
+    token=os.environ.get("TELEGRAM_TOKEN")
+    if not token: raise SystemExit("Missing TELEGRAM_TOKEN")
+    req=urllib.request.Request("https://api.telegram.org/bot"+token+"/"+method,
+        data=json.dumps(params).encode(),headers={"Content-Type":"application/json"})
+    try:
+        with urllib.request.urlopen(req,timeout=30) as response:
+            data=json.load(response)
+    except Exception:
+        raise SystemExit("Telegram API request failed: "+method) from None
+    if not data.get("ok"): raise SystemExit("Telegram rejected "+method)
+    return data["result"]
+
+def notify(a,url):
+    chat=os.environ.get("TELEGRAM_CHAT_ID")
+    if not chat: raise SystemExit("Missing TELEGRAM_CHAT_ID")
+    bot=telegram("getMe")
+    member=telegram("getChatMember",chat_id=chat,user_id=bot["id"])
+    if member.get("status")!="administrator" or not member.get("can_post_messages"):
+        raise SystemExit("Bot lacks posting rights")
+    message="Snowboard Lab\n\n"+a["title"]+"\n\n"+url
+    telegram("sendMessage",chat_id=chat,text=message)
+    print("Telegram publication confirmed")
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("article",type=pathlib.Path)
     p.add_argument("--publish",action="store_true")
     p.add_argument("--path")
+    p.add_argument("--notify",action="store_true")
     args=p.parse_args()
     a=json.loads(args.article.read_text())
     content=json.dumps(render(a),ensure_ascii=False)
@@ -39,6 +64,7 @@ def main():
     if page_path: params["path"]=page_path
     result=api("editPage" if page_path else "createPage",**params)
     print(result["url"])
+    if args.notify: notify(a,result["url"])
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write("[Published article]("+result["url"]+")\n")
 if __name__=="__main__": main()
