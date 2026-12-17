@@ -1,5 +1,8 @@
 name: Telegraph publisher
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish.yml', 'articles/**', 'scripts/**']
   workflow_dispatch:
     inputs:
       article:
@@ -20,9 +23,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Telegraph account
+        env:
+          TELEGRAPH_TOKEN: ${{ secrets.TELEGRAPH_TOKEN }}
+        run: |
+          python3 -c 'import sys,os,json; sys.path.insert(0,"scripts"); from publish import api; a=api("getAccountInfo",access_token=os.environ["TELEGRAPH_TOKEN"],fields=json.dumps(["short_name","page_count"])); print("Telegraph account verified; pages:",a["page_count"])'
       - name: Validate or publish
         env:
-          ARTICLE: ${{ inputs.article }}
+          ARTICLE: ${{ inputs.article || 'articles/001.json' }}
           PUBLISH: ${{ inputs.publish }}
           PAGE_PATH: ${{ inputs.page_path }}
           TELEGRAPH_TOKEN: ${{ secrets.TELEGRAPH_TOKEN }}
